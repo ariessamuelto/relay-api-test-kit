@@ -2,12 +2,15 @@
 
 一份用于审计 LLM 中转 / 代理 API 的可执行清单：上下文截断、模型替换、隐藏 System Prompt、工具调用兼容性、计费与并发。
 
+**在线版**：https://ariessamuelto.github.io/relay-api-test-kit/
+
 黑心中转可以在后台加一句系统提示词糊弄「你是什么模型」的提问，所以这套测试不依赖模型自述，而是用**可复现的行为、元数据、用量和并发结果**来判断。
 
 ## 文件
 
 - [relay-api-test.md](./relay-api-test.md)：Markdown 源文件，适合编辑、进 Git、贴到 Notion / GitHub。
-- [relay-api-test.html](./relay-api-test.html)：单页执行版，带表格、颜色判定和命令复制按钮；下载后用浏览器打开。
+- [relay-api-test.html](./relay-api-test.html)：单页执行版，带表格、颜色判定和命令复制按钮；也可以直接打开在线版。
+- `index.html`：GitHub Pages 入口，自动跳转到 `relay-api-test.html`。
 - [README.md](./README.md)：本文件。
 
 ## 快速开始
