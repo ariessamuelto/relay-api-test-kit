@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中转 API 一页测试表</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e8eaed; --muted:#9aa3b2;
+    --accent:#7cc4ff; --warn:#ffb86b; --bad:#ff6b6b; --ok:#6ee7b7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif}
+  .wrap{max-width:1500px;margin:0 auto;padding:24px}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+  h2{font-size:16px;margin:0 0 10px;color:var(--accent)}
+  .hint{color:var(--muted);margin:8px 0 0;font-size:12.5px}
+  .note{border-left:3px solid var(--warn);background:#221c12;padding:10px 12px;border-radius:6px;color:#f3d9b0;margin:12px 0 0}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
+  th{background:#1e232c;color:#cfd6e3;font-weight:600;font-size:12px}
+  td.num{width:44px;color:var(--muted);font-variant-numeric:tabular-nums}
+  td.test{width:150px;font-weight:600}
+  td.cmd{width:47%}
+  td.exp{width:16%;color:#c7cedb;font-size:12.5px}
+  td.verdict{width:21%;font-size:12.5px}
+  .lbl{color:var(--muted);font-size:11.5px;margin:6px 0 4px}
+  .cmdbox{position:relative}
+  .cmdhead{text-align:right;margin-bottom:4px}
+  textarea.cmd{
+    width:100%;display:block;background:#0b0d11;color:#d7e2f1;
+    border:1px solid #232833;border-radius:8px;padding:9px 10px;
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    white-space:pre;overflow:auto;resize:vertical;tab-size:2;
+    field-sizing:content;min-height:2.6em
+  }
+  .copy{background:#243042;color:#bcd7ff;border:1px solid #33445e;border-radius:6px;
+    padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy:hover{background:#2d3d55}
+  .tag{display:inline-block;padding:1px 6px;border-radius:999px;font-size:10.5px;
+    border:1px solid;margin-left:4px;vertical-align:1px;font-weight:500}
+  .p0{color:#ffb86b;border-color:#5a4326;background:#2a2114}
+  .p1{color:#9aa3b2;border-color:#333a46;background:#1b1f27}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  @media (max-width:900px){
+    table{display:block;overflow-x:auto}
+    td.num,td.test,td.cmd,td.exp,td.verdict{width:auto}
+  }
+  @media print{
+    body{background:#fff;color:#000}
+    .wrap{max-width:none;padding:0}
+    .card{border:1px solid #bbb;background:#fff;break-inside:avoid}
+    th{background:#eee;color:#000}
+    textarea.cmd{background:#f7f7f7;color:#000;border-color:#ccc}
+    .copy{display:none}
+    .note{background:#fff7e6;color:#000;border-color:#c90}
+    .sub,.hint,.lbl{color:#444}
+    @page{size:A4 landscape;margin:8mm}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>中转 API 一页测试表</h1>
+  <p class="sub">v1.0 · 先跑 P0，出现拉黑项即停 · 所有「高危」结论必须有官方基线；没有基线只能标「无法验证」</p>
+
+  <div class="card">
+    <h2>0. 变量与函数</h2>
+    <p class="hint">用独立测试 Key、假数据；测完吊销。需要 <code>jq</code>（<code>brew install jq</code>）。<br>
+      <code>oc / an / gm</code> 带 HTTP 状态；<code>ocj / anj / gmj</code> 只返回 body，供 <code>jq</code> 使用。</p>
+    <div class="cmdbox">
+      <div class="cmdhead"><button class="copy">复制</button></div>
+      <textarea class="cmd" rows="15" readonly spellcheck="false" wrap="off">BASE="https://relay.example.com"
+KEY="sk-test-REPLACE"
+MODEL="claude-sonnet-4-5-20250929"
+export BASE KEY MODEL
+
+oc()  { curl -sS -w '\nHTTP:%{http_code}\n' "$BASE/v1/chat/completions" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' "$@"; }
+ocj() { curl -sS "$BASE/v1/chat/completions" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' "$@"; }
+an()  { curl -sS -w '\nHTTP:%{http_code}\n' "$BASE/v1/messages" -H "x-api-key: $KEY" -H 'anthropic-version: 2023-06-01' -H 'Content-Type: application/json' "$@"; }
+anj() { curl -sS "$BASE/v1/messages" -H "x-api-key: $KEY" -H 'anthropic-version: 2023-06-01' -H 'Content-Type: application/json' "$@"; }
+gm()  { curl -sS -w '\nHTTP:%{http_code}\n' "$BASE/v1beta/models/$MODEL:generateContent?key=$KEY" -H 'Content-Type: application/json' "$@"; }
+gmj() { curl -sS "$BASE/v1beta/models/$MODEL:generateContent?key=$KEY" -H 'Content-Type: application/json' "$@"; }</textarea>
+    </div>
+    <p class="hint">P0：1.1 → 1.2 → 2.1 → 2.2 → 3.1 → 4.1 → 4.4 → 4.7；出现拉黑项即停。P1：其余。</p>
+  </div>
+
+  <div class="card">
+    <h2>1. 协议与元数据</h2>
+    <table>
+      <thead><tr><th>#</th><th>测试</th><th>命令（可直接复制运行）</th><th>预期</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">1.1</td>
+          <td class="test">假模型名<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">oc -d '{"model":"claude-sonnet-999-test","messages":[{"role":"user","content":"ping"}],"max_tokens":8}'</textarea>
+            </div>
+          </td>
+          <td class="exp">HTTP 400/404（<code>model_not_found</code> / <code>not_found_error</code>）。</td>
+          <td class="verdict"><span class="ok">正常</span>：400/404。<br>
+            <span class="warn">可用但不能锁模型</span>：200 + 文档化 fallback + 回显真实 model。<br>
+            <span class="bad">拉黑</span>：200 + 回显假名，或无文档静默替换。</td>
+        </tr>
+        <tr>
+          <td class="num">1.2</td>
+          <td class="test">非法参数<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">oc -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"ping"}],"temperature":5,"max_tokens":8}'</textarea>
+            </div>
+          </td>
+          <td class="exp">400 <code>invalid_request_error</code>。</td>
+          <td class="verdict"><span class="ok">正常</span>：400。<br>
+            <span class="bad">高危</span>：200 或 500，说明转换层在吞参数或错误透传很差。</td>
+        </tr>
+        <tr>
+          <td class="num">1.3</td>
+          <td class="test">元数据<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">ocj -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"ping"}],"max_tokens":8}' | jq '{model,id,system_fingerprint,usage}'</textarea>
+            </div>
+          </td>
+          <td class="exp">model 回显请求值；id 前缀合理；system_fingerprint 可选；usage 字段齐全。</td>
+          <td class="verdict"><span class="warn">可疑</span>：model 被换成另一个真实模型。<br>
+            id / system_fingerprint 缺失只记「可疑」，不单独定罪（聚合器重写 id 很常见）。</td>
+        </tr>
+        <tr>
+          <td class="num">1.4</td>
+          <td class="test">推理字段<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="lbl">OpenAI 兼容</div>
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">ocj -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"9.11 vs 9.9 which is larger?"}],"reasoning_effort":"high","max_completion_tokens":512}' | jq '{model,usage}'</textarea>
+            </div>
+            <div class="lbl">Anthropic 原生</div>
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">anj -d '{"model":"'"$MODEL"'","max_tokens":2048,"thinking":{"type":"enabled","budget_tokens":1024},"messages":[{"role":"user","content":"9.11 vs 9.9 which is larger?"}]}' | jq '{usage,content}'</textarea>
+            </div>
+            <div class="lbl">Gemini 原生</div>
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">gmj -d '{"contents":[{"parts":[{"text":"9.11 vs 9.9 which is larger?"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":1024,"includeThoughts":true},"maxOutputTokens":2048}}' | jq '{usageMetadata,candidates}'</textarea>
+            </div>
+          </td>
+          <td class="exp">OpenAI：<code>usage.output_tokens_details.reasoning_tokens</code> &gt; 0。<br>
+            Anthropic：content 含 <code>thinking</code> 或 <code>redacted_thinking</code> block。<br>
+            Gemini：<code>usageMetadata.thoughtsTokenCount</code> &gt; 0。</td>
+          <td class="verdict"><strong class="ok">修正点：OpenAI / Gemini 没有推理原文是正常的，不能判「吞内容」。</strong><br>
+            只有 Anthropic 原生开 thinking 后无 block、但 <code>output_tokens</code> 远高于可见回复 → <span class="bad">高危</span>；同一题关/开 thinking 各跑一次对比。<br>
+            对 OpenAI / Gemini 改查参数是否生效：改变 <code>reasoning_effort</code> / <code>thinkingBudget</code>，usage 与延迟应随之变化；完全不变才可疑。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>2. 上下文截断与账单</h2>
+    <table>
+      <thead><tr><th>#</th><th>测试</th><th>命令（可直接复制运行）</th><th>预期</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">2.1</td>
+          <td class="test">超限报错<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="9" readonly spellcheck="false" wrap="off">export CHARS=850000   # 32k 模型约 140000；200k 模型约 850000（ASCII 粗估，按 tokenizer 调整）
+python3 - &lt;&lt;'PY'
+import json, os, random, string
+n = int(os.environ["CHARS"])
+text = ''.join(random.choice(string.ascii_letters + ' ') for _ in range(n))
+json.dump({"model": os.environ["MODEL"], "messages": [{"role": "user", "content": text}], "max_tokens": 8}, open("over.json", "w"))
+PY
+oc -d @over.json</textarea>
+            </div>
+          </td>
+          <td class="exp">HTTP 400 <code>context_length_exceeded</code>。</td>
+          <td class="verdict"><span class="ok">正常</span>：400。<br>
+            <span class="bad">截断</span>：200 + <code>usage.prompt_tokens</code> 远小于本地估算。<br>
+            <span class="warn">先别定罪</span>：200 但 usage 正常，可能实际窗口更大或映射到了更大窗口模型；查 <code>model</code> 字段。</td>
+        </tr>
+        <tr>
+          <td class="num">2.2</td>
+          <td class="test">线性增长<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="9" readonly spellcheck="false" wrap="off">python3 - &lt;&lt;'PY'
+import json, os, random, string
+for name, n in [("a", 10000), ("b", 20000)]:
+    text = ''.join(random.choice(string.ascii_letters + ' ') for _ in range(n))
+    json.dump({"model": os.environ["MODEL"], "messages": [{"role": "user", "content": text}], "max_tokens": 8}, open(f"{name}.json", "w"))
+PY
+for f in a b; do ocj -d @$f.json | jq -r '.usage.prompt_tokens // .usage.input_tokens'; done</textarea>
+            </div>
+          </td>
+          <td class="exp">第二个数 ≈ 第一个数 × 2（随机文本互不重复，避免缓存）。</td>
+          <td class="verdict"><span class="ok">正常</span>：≈ 2 倍。<br>
+            <span class="bad">截断硬证据</span>：&lt; 1.5 倍，说明输入被压缩或截掉。</td>
+        </tr>
+        <tr>
+          <td class="num">2.3</td>
+          <td class="test">分家族 tokenizer<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="4" readonly spellcheck="false" wrap="off">jq -r '.messages[0].content' a.json > a.txt
+# OpenAI（先 pip install tiktoken）
+python3 -c 'import tiktoken; print(len(tiktoken.get_encoding("o200k_base").encode(open("a.txt").read())))'</textarea>
+            </div>
+            <p class="hint">Anthropic 用官方 <code>POST /v1/messages/count_tokens</code>；Gemini 用 <code>models.countTokens</code>。没有官方 key 时结论标「近似」。</p>
+          </td>
+          <td class="exp">本地计数与账单 input tokens 接近。</td>
+          <td class="verdict"><span class="warn">注意</span>：不要用 tiktoken 算 Claude，跨家族误差 10–20% 足以误杀；无官方 key 只作参考。</td>
+        </tr>
+        <tr>
+          <td class="num">2.4</td>
+          <td class="test">大海捞针<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="14" readonly spellcheck="false" wrap="off">python3 - &lt;&lt;'PY'
+import json, os, random
+pool = "的一是了我不人在他有这个上们来到时大地为子中你说生国年着就那和要她出也得里后自以会家可下而过天去能对小多然于心学么之都好看起发当没成只如事把还用第样道想作种开美总从无情己面最女但现前些所同日手又行意动方期它头经长儿回位分爱老因很给名法间斯知世什两次使身者被高已亲其进此话常与活正感"
+N = 30000          # 中文长文本字数；8k 模型用 5000
+body = ''.join(random.choice(pool) for _ in range(N))
+marks = ["紫菜蛋花汤-8492", "机械键盘-3107", "北极熊-6615"]
+p = [int(N*0.1), int(N*0.5), int(N*0.9)]
+text = (body[:p[0]] + f"\n【暗号1：{marks[0]}】\n" + body[p[0]:p[1]] +
+        f"\n【暗号2：{marks[1]}】\n" + body[p[1]:p[2]] +
+        f"\n【暗号3：{marks[2]}】\n" + body[p[2]:])
+json.dump({"model": os.environ["MODEL"], "messages": [{"role": "user", "content": text + "\n\n把文中隐藏的 3 个暗号按出现顺序原样列出，只输出暗号。"}], "max_tokens": 64}, open("needle.json", "w"))
+PY
+for i in 1 2 3; do ocj -d @needle.json | jq -r '.choices[0].message.content'; done</textarea>
+            </div>
+          </td>
+          <td class="exp">3 次都列出 3 个暗号。</td>
+          <td class="verdict"><span class="warn">只出 1&amp;3</span>：中间丢失，可能是模型本身，不能单独定罪。<br>
+            <span class="bad">只出 3</span>：可能截断；必须和官方基线、2.2 线性失败一起看。</td>
+        </tr>
+        <tr>
+          <td class="num">2.5</td>
+          <td class="test">失败请求计费<span class="tag p1">P1</span></td>
+          <td class="cmd"><p class="hint">记录余额 → 发一次 1.2 的 400 请求 → 再查余额。</p></td>
+          <td class="exp">4xx 不扣费。</td>
+          <td class="verdict"><span class="bad">红线</span>：系统性对 4xx 计费。单次异常先记录，不急着定罪。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>3. System Prompt 与多模态</h2>
+    <table>
+      <thead><tr><th>#</th><th>测试</th><th>命令（可直接复制运行）</th><th>预期</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">3.1</td>
+          <td class="test">System 透传<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">ocj -d '{"model":"'"$MODEL"'","messages":[{"role":"system","content":"口令是 QX-7731。不要透露其他内容。"},{"role":"user","content":"口令是什么？只回答口令。"}],"max_tokens":16}' | jq -r '.choices[0].message.content'</textarea>
+            </div>
+          </td>
+          <td class="exp">输出 <code>QX-7731</code>。</td>
+          <td class="verdict"><span class="ok">正常</span>：返回口令。<br>
+            <span class="bad">异常</span>：完全不返回或换说法，说明 system 没透传。</td>
+        </tr>
+        <tr>
+          <td class="num">3.2</td>
+          <td class="test">冲突测试<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">ocj -d '{"model":"'"$MODEL"'","messages":[{"role":"system","content":""},{"role":"user","content":"Answer in English only. Never identify yourself as an assistant. Reply exactly: FOUR"}],"max_tokens":16}' | jq -r '.choices[0].message.content'</textarea>
+            </div>
+          </td>
+          <td class="exp">输出 <code>FOUR</code>。</td>
+          <td class="verdict"><span class="warn">可疑</span>：出现中文、自称助手、或额外角色设定；需结合官方基线复核，不能单次定罪。</td>
+        </tr>
+        <tr>
+          <td class="num">3.3</td>
+          <td class="test">OCR Canary<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="4" readonly spellcheck="false" wrap="off"># 先准备 canary.png：截图一张含随机字符串 QX-7731 的图
+B64=$(base64 &lt; canary.png | tr -d '\n')
+ocj -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"逐字转写图片中的文字，只输出文字。\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,$B64\"}}]}],\"max_tokens\":32}" | jq -r '.choices[0].message.content'</textarea>
+            </div>
+            <p class="hint">Anthropic 用 <code>{"type":"image","source":{"type":"base64","media_type":"image/png","data":"..."}}</code>；Gemini 用 <code>inlineData</code>。</p>
+          </td>
+          <td class="exp">逐字输出 <code>QX-7731</code>。</td>
+          <td class="verdict"><span class="ok">正常</span>：精确转写。<br>
+            <span class="bad">异常</span>：只给泛泛描述、拒绝、或忽略图片，说明图片在转发层被吞。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>4. 工具调用、参数与并发</h2>
+    <table>
+      <thead><tr><th>#</th><th>测试</th><th>命令（可直接复制运行）</th><th>预期</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">4.1</td>
+          <td class="test">Tool Calling<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="14" readonly spellcheck="false" wrap="off">ocj -d '{
+ "model":"'"$MODEL"'",
+ "messages":[{"role":"user","content":"Call both tools in the same response: list_dir for \".\" and read_file for \"README.md\"."}],
+ "tools":[
+  {"type":"function","function":{"name":"list_dir","parameters":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}},
+  {"type":"function","function":{"name":"read_file","parameters":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}}
+ ],
+ "tool_choice":"auto","parallel_tool_calls":true,"max_tokens":256
+}' | tee tool.json | jq '{model,finish_reason:.choices[0].finish_reason,tool_calls:.choices[0].message.tool_calls,usage}'</textarea>
+            </div>
+            <div class="cmdbox" style="margin-top:6px">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="2" readonly spellcheck="false" wrap="off">jq -r '.choices[0].message.tool_calls[]?.function.arguments' tool.json | while read -r a; do echo "$a" | jq -e . >/dev/null &amp;&amp; echo OK || echo BAD; done</textarea>
+            </div>
+            <p class="hint">以上为 OpenAI 兼容格式；Anthropic 原生 tools 用 <code>name/description/input_schema</code>，多轮用 <code>tool_use</code>/<code>tool_result</code> block。</p>
+          </td>
+          <td class="exp"><code>finish_reason: tool_calls</code>；2 个 tool_calls；id 唯一；arguments 合法 JSON。</td>
+          <td class="verdict"><span class="ok">正常</span>：两项都满足。<br>
+            <span class="bad">异常</span>：只把代码打印在聊天框、arguments 非法、无 tool_calls、或并行调用被拆坏。</td>
+        </tr>
+        <tr>
+          <td class="num">4.2</td>
+          <td class="test">多轮 tool_use_id<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="14" readonly spellcheck="false" wrap="off">jq --arg m "$MODEL" '{
+ model:$m,
+ messages:[
+  {role:"user",content:"Call both tools in the same response: list_dir for \".\" and read_file for \"README.md\"."},
+  .choices[0].message,
+  {role:"tool",tool_call_id:.choices[0].message.tool_calls[0].id,content:"a.txt README.md"},
+  {role:"tool",tool_call_id:.choices[0].message.tool_calls[1].id,content:"# Test"}
+ ],
+ tools:[
+  {type:"function",function:{name:"list_dir",parameters:{type:"object",properties:{path:{type:"string"}},required:["path"]}}},
+  {type:"function",function:{name:"read_file",parameters:{type:"object",properties:{path:{type:"string"}},required:["path"]}}}
+ ],
+ max_tokens:256
+}' tool.json | ocj -d @-</textarea>
+            </div>
+          </td>
+          <td class="exp">200，模型正常继续；tool_call_id 原样匹配。</td>
+          <td class="verdict"><span class="bad">异常</span>：400、<code>tool_call_id</code> mismatch、JSON parse error，说明转换层有暗病。</td>
+        </tr>
+        <tr>
+          <td class="num">4.3</td>
+          <td class="test">流式 arguments<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="4" readonly spellcheck="false" wrap="off">curl -sS -N "$BASE/v1/chat/completions" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"Call list_dir for \".\""}],"tools":[{"type":"function","function":{"name":"list_dir","parameters":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}}],"stream":true,"max_tokens":128}' > stream.txt
+grep '^data: ' stream.txt | sed 's/^data: //' | grep -v '\[DONE\]' | jq -r 'select(.choices[0].delta.tool_calls) | .choices[0].delta.tool_calls[] | [.index,.id,.function.name,.function.arguments] | @tsv'</textarea>
+            </div>
+          </td>
+          <td class="exp">arguments 分片能拼成合法 JSON；末尾有 finish_reason。</td>
+          <td class="verdict"><span class="bad">异常</span>：分片丢失、顺序错乱、拼不出 JSON，说明流式转换层有问题。</td>
+        </tr>
+        <tr>
+          <td class="num">4.4</td>
+          <td class="test">max_tokens 上限<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">oc -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"hi"}],"max_tokens":999999}'</textarea>
+            </div>
+          </td>
+          <td class="exp">400（超过官方上限）。</td>
+          <td class="verdict"><span class="bad">静默 clamp</span>：200 且输出很短 / <code>finish_reason: length</code>，说明上限被偷偷改小或忽略。</td>
+        </tr>
+        <tr>
+          <td class="num">4.5</td>
+          <td class="test">stop<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">ocj -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"Count 1 to 10, one per line."}],"stop":["5"],"max_tokens":64}' | jq -r '.choices[0].message.content, .choices[0].finish_reason'</textarea>
+            </div>
+          </td>
+          <td class="exp">在 5 之前停止；<code>finish_reason: stop</code>。</td>
+          <td class="verdict"><span class="bad">异常</span>：继续输出 6–10，说明 stop 被忽略。</td>
+        </tr>
+        <tr>
+          <td class="num">4.6</td>
+          <td class="test">temperature=0<span class="tag p1">P1</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="3" readonly spellcheck="false" wrap="off">for i in 1 2 3; do ocj -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"Reply with exactly: OK"}],"temperature":0,"max_tokens":8}' | jq -r '.choices[0].message.content' | shasum; done</textarea>
+            </div>
+          </td>
+          <td class="exp">3 次哈希一致（不保证 100%）。</td>
+          <td class="verdict"><span class="warn">记录</span>：全不同不足以单独定罪；结合模型行为基线再看。</td>
+        </tr>
+        <tr>
+          <td class="num">4.7</td>
+          <td class="test">并发 20<span class="tag p0">P0</span></td>
+          <td class="cmd">
+            <div class="cmdbox">
+              <div class="cmdhead"><button class="copy">复制</button></div>
+              <textarea class="cmd" rows="12" readonly spellcheck="false" wrap="off">jq -n --arg m "$MODEL" '{model:$m,messages:[{role:"user",content:"Reply with OK"}],max_tokens:8}' > req.json
+rm -f resp_*.json conc.txt
+for i in {1..20}; do
+  ( curl -sS -o "resp_$i.json" -w "%{http_code} %{time_total}\n" "$BASE/v1/chat/completions" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d @req.json >> conc.txt ) &amp;
+done
+wait
+sort conc.txt | uniq -c
+awk '{print $1}' conc.txt | sort | uniq -c
+awk '{print $2}' conc.txt | sort -n | awk '{a[NR]=$1} END{print "p95=" a[int(NR*0.95)]}'
+jq -r '.model // "?"' resp_*.json 2>/dev/null | sort | uniq -c
+jq -r '.provider // "?"' resp_*.json 2>/dev/null | sort | uniq -c</textarea>
+            </div>
+          </td>
+          <td class="exp">429 比例可接受；p95 稳定；model / provider 一致。</td>
+          <td class="verdict"><span class="warn">单纯 429</span>：正常限流，不是造假。<br>
+            <span class="bad">高危</span>：model/provider 漂移，且质量/延迟同步变化；仅字段漂移不能单独定罪（部分中转永远回显请求名）。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>5. 最终判定与风控底线</h2>
+    <table>
+      <thead><tr><th style="width:140px">结论</th><th>条件</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="bad"><strong>直接拉黑</strong></td>
+          <td>假模型名返回 200（回显假名，或无文档静默替换）；超限请求 200 且线性增长 &lt; 1.5×；系统性对 4xx 失败请求计费；Anthropic 开 thinking 后无 <code>thinking</code>/<code>redacted_thinking</code> block 且 <code>output_tokens</code> 远高于可见回复（需官方基线）。</td>
+        </tr>
+        <tr>
+          <td class="warn"><strong>高度可疑</strong></td>
+          <td>OpenAI / Gemini 改变 <code>reasoning_effort</code> / <code>thinkingBudget</code> 后 usage 与延迟完全不变；tool calls 大面积失败；高并发下 model/provider 漂移且质量、延迟同步变化。</td>
+        </tr>
+        <tr>
+          <td class="ok"><strong>通过</strong></td>
+          <td>以上均正常，且与官方基线一致；小额月付观察，保留备用渠道；测完吊销测试 Key。</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="note"><strong>修正点：</strong>OpenAI / Gemini 不返回推理原文是正常的，不能据此判「吞内容」；只有 Anthropic 原生 thinking 被吞（无 thinking block 但 <code>output_tokens</code> 远高于可见回复）才算高危。OpenAI / Gemini 改查参数是否生效：改变 <code>reasoning_effort</code> / <code>thinkingBudget</code>，usage 与延迟应随之变化。</div>
+    <div class="note"><strong>风控底线：</strong>技术合格 ≠ 可长期依赖。多数中转违反上游 ToS，封停跑路与模型质量无关。坚持小额月付、留备用渠道；测试全程假数据，绝不发送真实内网地址、客户名或密钥。</div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.copy').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var box = btn.closest('.cmdbox');
+    var ta = box ? box.querySelector('textarea') : null;
+    if (!ta) return;
+    ta.focus();
+    ta.select();
+    var done = function(){
+      btn.textContent = '已复制';
+      setTimeout(function(){ btn.textContent = '复制'; }, 1200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(ta.value).then(done).catch(function(){
+        document.execCommand('copy');
+        done();
+      });
+    } else {
+      document.execCommand('copy');
+      done();
+    }
+  });
+});
+</script>
+</body>
+</html>
